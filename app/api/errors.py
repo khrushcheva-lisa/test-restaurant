@@ -5,6 +5,8 @@ from app.controllers.exceptions import ConflictError, DatabaseOperationError, Da
 logger = logging.getLogger(__name__)
 
 def controller_http_error(exc: Exception) -> HTTPException:
+    """
+    Преобразует исключения контроллера в HTTP-исключения FastAPI."""
     if isinstance(exc, UnauthorizedError):
         return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc), headers={"WWW-Authenticate": "Bearer"})
     if isinstance(exc, ForbiddenError):

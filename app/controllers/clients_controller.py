@@ -1,78 +1,34 @@
-import logging
-from sqlmodel import Session, select
+from sqlmodel import select
 from app.models.clients_model import Client
 from app.models.orders_model import Order
+from app.controllers.crud_utils import get_all, get_one, create_one, update_one, delete_one
 from app.controllers.exceptions import NotFoundError
 from app.controllers.utils import rollback_and_raise
 
-logger = logging.getLogger(__name__)
-
 class ClientController:
     @staticmethod
-    def get_clients(session: Session):
-        try:
-            return session.exec(select(Client)).all()
-        except Exception as exc: 
-            rollback_and_raise(session, exc, "получение списка клиентов")
-
+    async def get_clients(session):
+        return await get_all(session, Client, "получение клиентов")
     @staticmethod
-    def get_client_by_id(client_id: int, session: Session):
+    async def get_client_by_id(client_id, session):
+        return await get_one(session, Client, client_id, "получение клиента", "Клиент")
+    @staticmethod
+    async def get_client_orders(client_id, session):
         try:
-            client=session.get(Client, client_id)
-            if client is None: 
+            if await session.get(Client, client_id) is None:
                 raise NotFoundError("Клиент с указанным ID не найден")
-            return client
-        except NotFoundError: 
+            result = await session.exec(select(Order).where(Order.client_id == client_id))
+            return result.all()
+        except NotFoundError:
             raise
-        except Exception as exc: rollback_and_raise(session, exc, "получение клиента")
-
+        except Exception as exc:
+            await rollback_and_raise(session, exc, "получение заказов клиента")
     @staticmethod
-    def get_client_orders(client_id: int, session: Session):
-        try:
-            if session.get(Client, client_id) is None: 
-                raise NotFoundError("Клиент с указанным ID не найден")
-            return session.exec(select(Order).where(Order.client_id == client_id)).all()
-        except NotFoundError: 
-            raise
-        except Exception as exc: 
-            rollback_and_raise(session, exc, "получение заказов клиента")
-
+    async def create_client(data, session):
+        return await create_one(session, Client, data, "создание клиента")
     @staticmethod
-    def create_client(data, session: Session):
-        try:
-            client=Client(**data.model_dump())
-            session.add(client)
-            session.commit()
-            session.refresh(client)
-            return client
-        except Exception as exc: 
-            rollback_and_raise(session, exc, "создание клиента")
-
+    async def update_client(client_id, data, session):
+        return await update_one(session, Client, client_id, data, "изменение клиента", "Клиент")
     @staticmethod
-    def update_client(client_id: int, data, session: Session):
-        try:
-            client=session.get(Client, client_id)
-            if client is None: 
-                raise NotFoundError("Клиент с указанным ID не найден")
-            for field,value in data.model_dump(exclude_unset=True, exclude_none=True).items(): 
-                setattr(client,field,value)
-            session.add(client)
-            session.commit()
-            session.refresh(client) 
-            return client
-        except NotFoundError: 
-            raise
-        except Exception as exc: rollback_and_raise(session, exc, "изменение клиента")
-
-    @staticmethod
-    def delete_client(client_id: int, session: Session):
-        try:
-            client=session.get(Client, client_id)
-            if client is None: 
-                raise NotFoundError("Клиент с указанным ID не найден")
-            session.delete(client)
-            session.commit()
-        except NotFoundError: 
-            raise
-        except Exception as exc: 
-            rollback_and_raise(session, exc, "удаление клиента")
+    async def delete_client(client_id, session):
+        return await delete_one(session, Client, client_id, "удаление клиента", "Клиент")

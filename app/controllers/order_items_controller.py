@@ -1,4 +1,4 @@
-from sqlmodel import Session, select
+from sqlmodel import select
 from app.models.orders_items_model import OrderItem
 from app.models.orders_model import Order
 from app.controllers.crud_utils import get_all, get_one, create_one, update_one, delete_one
@@ -7,25 +7,28 @@ from app.controllers.utils import rollback_and_raise
 
 class OrderItemController:
     @staticmethod
-    def get_all(session: Session): 
-        return get_all(session, OrderItem, "получение блюд в заказах")
+    async def get_all(session):
+        return await get_all(session, OrderItem, "получение блюд в заказах")
     @staticmethod
-    def get_by_id(item_id: int, session: Session): return get_one(session, OrderItem, item_id, "получение позиции заказа", "Позиция заказа")
+    async def get_by_id(item_id, session):
+        return await get_one(session, OrderItem, item_id, "получение позиции заказа", "Позиция заказа")
     @staticmethod
-    def create(data, session: Session): 
-        return create_one(session, OrderItem, data, "добавление блюда в заказ")
+    async def create(data, session):
+        return await create_one(session, OrderItem, data, "добавление блюда в заказ")
     @staticmethod
-    def update(item_id: int, data, session: Session): return update_one(session, OrderItem, item_id, data, "изменение позиции заказа", "Позиция заказа")
+    async def update(item_id, data, session):
+        return await update_one(session, OrderItem, item_id, data, "изменение позиции заказа", "Позиция заказа")
     @staticmethod
-    def delete(item_id: int, session: Session): 
-        return delete_one(session, OrderItem, item_id, "удаление позиции заказа", "Позиция заказа")
+    async def delete(item_id, session):
+        return await delete_one(session, OrderItem, item_id, "удаление позиции заказа", "Позиция заказа")
     @staticmethod
-    def by_order(order_id: int, session: Session):
+    async def by_order(order_id, session):
         try:
-            if session.get(Order, order_id) is None: 
+            if await session.get(Order, order_id) is None:
                 raise NotFoundError("Заказ с указанным ID не найден")
-            return session.exec(select(OrderItem).where(OrderItem.order_id == order_id)).all()
-        except NotFoundError: 
+            result = await session.exec(select(OrderItem).where(OrderItem.order_id == order_id))
+            return result.all()
+        except NotFoundError:
             raise
-        except Exception as exc: 
-            rollback_and_raise(session, exc, "получение блюд заказа")
+        except Exception as exc:
+            await rollback_and_raise(session, exc, "получение блюд заказа")

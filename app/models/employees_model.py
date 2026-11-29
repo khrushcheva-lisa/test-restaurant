@@ -11,5 +11,5 @@ class Employee(SQLModel, table=True):
     phone: str
     email: str
     position_id: int = Field(foreign_key="positions.position_id")
-    birthdate: date
+    birth_date: date
     hire_date: date

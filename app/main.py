@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -44,11 +45,18 @@ app.include_router(users_router)
 app.include_router(waiters_router)
 
 @app.on_event("startup")
-def on_startup():
-    initialize_database()
+async def on_startup():
+    """
+    Выполняется при старте приложения: инициализация базы данных.
+    """
+    await asyncio.to_thread(initialize_database)
 
 @app.get("/", tags=["System"])
-def root():
+async def root():
+    """
+    Проверка работоспособности API
+    :return: Сообщение о работоспособности
+    """
     return {"message": "API is working"}
 
 @app.exception_handler(RequestValidationError)
@@ -56,6 +64,12 @@ async def validation_exception_handler(
     request: Request,
     exc: RequestValidationError
 ):
+    """
+    Обработчик ошибок валидации входных данных.
+    :param request: Объект запроса
+    :param exc: Исключение RequestValidationError
+    :return: JSONResponse с деталями ошибки
+    """
     details = []
 
     for error in exc.errors():
@@ -79,6 +93,12 @@ async def validation_exception_handler(
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
+    """
+    Обработчик HTTP ошибок.
+    :param request: Объект запроса
+    :param exc: Исключение HTTPException
+    :return: JSONResponse с деталями ошибки
+    """
     return JSONResponse(status_code=exc.status_code, content={
         "success": False,
         "error": exc.detail,
@@ -90,6 +110,12 @@ logger = logging.getLogger(__name__)
 
 @app.exception_handler(Exception)
 async def unexpected_exception_handler(request: Request, exc: Exception):
+    """
+    Обработчик непредвиденных ошибок.
+    :param request: Объект запроса
+    :param exc: Исключение Exception
+    :return: JSONResponse с деталями ошибки
+    """
     logger.exception("Непредвиденная ошибка при обработке запроса: %s", request.url.path)
     return JSONResponse(
         status_code=500,

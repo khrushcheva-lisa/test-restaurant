@@ -4,8 +4,12 @@ from app.controllers.exceptions import ConflictError, DatabaseOperationError, Da
 
 logger = logging.getLogger(__name__)
 
-def rollback_and_raise(session, exc: Exception, operation: str):
-    session.rollback()
+async def rollback_and_raise(session, exc: Exception, operation: str):
+    """Откатывает асинхронную транзакцию и преобразует ошибки БД."""
+    try:
+        await session.rollback()
+    except Exception:
+        logger.exception("Не удалось выполнить rollback (%s)", operation)
     if isinstance(exc, IntegrityError):
         logger.warning("Нарушение целостности данных (%s): %s", operation, exc)
         raise ConflictError("Операция нарушает целостность данных: возможно, запись уже существует или на неё ссылаются другие записи") from exc
@@ -16,4 +20,4 @@ def rollback_and_raise(session, exc: Exception, operation: str):
         logger.exception("Ошибка базы данных (%s)", operation)
         raise DatabaseOperationError("Не удалось выполнить операцию с базой данных") from exc
     logger.exception("Неожиданная ошибка контроллера (%s)", operation)
-    raise
+    raise exc

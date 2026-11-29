@@ -30,7 +30,10 @@ Faker.seed(2026)
 random.seed(2026)
 
 def seed_database(session: Session):
-    """Заполняет только пустые таблицы. Повторный запуск не дублирует данные."""
+    """
+    Заполняет только пустые таблицы. Повторный запуск не дублирует данные.
+    :param session: SQLAlchemy сессия
+    """
     try:
         for name in ["Официант", "Менеджер", "Повар", "Администратор"]:
             if session.exec(select(Position).where(Position.name == name)).first() is None:

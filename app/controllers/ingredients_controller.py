@@ -1,71 +1,38 @@
-from sqlmodel import Session, select
+from sqlmodel import select
 from app.models.inrgedients_model import Ingredient
 from app.models.dishes_model import Dish
 from app.models.dishes_ingredients_model import DishIngredient
+from app.controllers.crud_utils import get_all, get_one, create_one, update_one, delete_one
 from app.controllers.exceptions import NotFoundError
 from app.controllers.utils import rollback_and_raise
 
 class IngredientController:
     @staticmethod
-    def get_ingredients(session: Session):
-        try: 
-            return session.exec(select(Ingredient)).all()
-        except Exception as exc: 
-            rollback_and_raise(session,exc,"получение ингредиентов")
+    async def get_ingredients(session):
+        return await get_all(session, Ingredient, "получение ингредиентов")
     @staticmethod
-    def get_ingredient_by_id(ingredient_id: int, session: Session):
+    async def get_ingredient_by_id(ingredient_id, session):
+        return await get_one(session, Ingredient, ingredient_id, "получение ингредиента", "Ингредиент")
+    @staticmethod
+    async def get_dishes_by_ingredient(ingredient_id, session):
         try:
-            item=session.get(Ingredient,ingredient_id)
-            if item is None: 
+            if await session.get(Ingredient, ingredient_id) is None:
                 raise NotFoundError("Ингредиент с указанным ID не найден")
-            return item
-        except NotFoundError: 
+            result = await session.exec(
+                select(Dish).join(DishIngredient, Dish.dish_id == DishIngredient.dish_id)
+                .where(DishIngredient.ingredient_id == ingredient_id)
+            )
+            return result.all()
+        except NotFoundError:
             raise
-        except Exception as exc: rollback_and_raise(session,exc,"получение ингредиента")
+        except Exception as exc:
+            await rollback_and_raise(session, exc, "получение блюд по ингредиенту")
     @staticmethod
-    def get_dishes_by_ingredient(ingredient_id: int, session: Session):
-        try:
-            if session.get(Ingredient,ingredient_id) is None: 
-                raise NotFoundError("Ингредиент с указанным ID не найден")
-            return session.exec(select(Dish).join(DishIngredient,Dish.dish_id==DishIngredient.dish_id).where(DishIngredient.ingredient_id==ingredient_id)).all()
-        except NotFoundError: 
-            raise
-        except Exception as exc: 
-            rollback_and_raise(session,exc,"получение блюд по ингредиенту")
+    async def create_ingredient(data, session):
+        return await create_one(session, Ingredient, data, "создание ингредиента")
     @staticmethod
-    def create_ingredient(data, session: Session):
-        try:
-            item=Ingredient(**data.model_dump()); session.add(item)
-            session.commit()
-            session.refresh(item)
-            return item
-        except Exception as exc: 
-            rollback_and_raise(session,exc,"создание ингредиента")
+    async def update_ingredient(ingredient_id, data, session):
+        return await update_one(session, Ingredient, ingredient_id, data, "изменение ингредиента", "Ингредиент")
     @staticmethod
-    def update_ingredient(ingredient_id: int, data, session: Session):
-        try:
-            item=session.get(Ingredient,ingredient_id)
-            if item is None: 
-                raise NotFoundError("Ингредиент с указанным ID не найден")
-            for field,value in data.model_dump(exclude_unset=True,exclude_none=True).items(): 
-                setattr(item,field,value)
-            session.add(item)
-            session.commit()
-            session.refresh(item)
-            return item
-        except NotFoundError: 
-            raise
-        except Exception as exc: 
-            rollback_and_raise(session,exc,"изменение ингредиента")
-    @staticmethod
-    def delete_ingredient(ingredient_id: int, session: Session):
-        try:
-            item=session.get(Ingredient,ingredient_id)
-            if item is None: 
-                raise NotFoundError("Ингредиент с указанным ID не найден")
-            session.delete(item) 
-            session.commit()
-        except NotFoundError: 
-            raise
-        except Exception as exc: 
-            rollback_and_raise(session,exc,"удаление ингредиента")
+    async def delete_ingredient(ingredient_id, session):
+        return await delete_one(session, Ingredient, ingredient_id, "удаление ингредиента", "Ингредиент")

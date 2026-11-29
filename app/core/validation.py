@@ -17,7 +17,11 @@ class PersonNameValidation(BaseModel):
     @field_validator("first_name", "last_name", "patronymic", mode="before", check_fields=False)
     @classmethod
     def clean_person_name(cls, value):
-        """Проверка имени, фамилии и отчества"""
+        """
+        Проверка имени, фамилии и отчества
+        :param value: Значение для проверки
+        :return: Очищенное значение
+        """
         value = value.strip()
 
         if value is None or not isinstance(value, str) or not value.strip():
@@ -41,7 +45,11 @@ class NameValidation(BaseModel):
     @field_validator("name", mode="before", check_fields=False)
     @classmethod
     def clean_name(cls, value):
-        """Проверка названия"""
+        """
+        Проверка названия
+        :param value: Значение для проверки
+        :return: Очищенное значение
+        """
 
         if value is None or not isinstance(value, str) or not value.strip():
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Название не может быть пустым")
@@ -61,7 +69,11 @@ class DescriptionValidation(BaseModel):
     @field_validator("description", mode="before", check_fields=False)
     @classmethod
     def clean_description(cls, value):
-        """Проверка описания"""
+        """
+        Проверка описания
+        :param value: Значение для проверки
+        :return: Очищенное значение
+        """
 
         if value is None:
             return None
@@ -84,7 +96,11 @@ class ContactValidation(BaseModel):
     @field_validator("email", check_fields=False)
     @classmethod
     def clean_email(cls, value):
-        """Проверка email"""
+        """
+        Проверка email
+        :param value: Значение для проверки
+        :return: Очищенное значение
+        """
         if not value:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Email не может быть пустым")
 
@@ -93,7 +109,11 @@ class ContactValidation(BaseModel):
     @field_validator("phone", mode="before", check_fields=False)
     @classmethod
     def clean_phone(cls, value):
-        """Проверка номера телефона"""
+        """
+        Проверка номера телефона
+        :param value: Значение для проверки
+        :return: Очищенное значение
+        """
         if not isinstance(value, str) or not value.strip():
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Номер телефона не может быть пустым")
 
@@ -117,7 +137,11 @@ class DateValidation(BaseModel):
     @field_validator("created_at", mode="before", check_fields=False)
     @classmethod
     def validate_dates(cls, value):
-        """Проверка даты на корректность и диапазон"""
+        """
+        Проверка даты на корректность и диапазон
+        :param value: Значение для проверки
+        :return: Очищенное значение
+        """
 
         if value is None:
             return None
@@ -147,7 +171,11 @@ class DateTimeValidation(BaseModel):
     @field_validator("created_at", "completed_at", mode="before", check_fields=False)
     @classmethod
     def validate_datetime(cls, value):
-        """Проверка даты и времени на корректность и диапазон"""
+        """
+        Проверка даты и времени на корректность и диапазон
+        :param value: Значение для проверки
+        :return: Очищенное значение
+        """
 
         if value is None:
             return None
@@ -181,6 +209,12 @@ class PositiveIdValidation(BaseModel):
     @field_validator("id")
     @classmethod
     def validate_ids(cls, value, info):
+        """
+        Проверка ID на положительность и корректность
+        :param value: Значение для проверки
+        :param info: Информация о поле
+        :return: Очищенное значение
+        """
 
         if info.field_name == "id" or info.field_name.endswith("_id"):
 
@@ -196,6 +230,11 @@ class PositiveIdValidation(BaseModel):
         return value
 
 def translate_validation_error(error: dict) -> str:
+    """
+    Переводит ошибки валидации Pydantic на русский язык.
+    :param error: Словарь ошибки валидации Pydantic
+    :return: Сообщение об ошибке на русском языке
+    """
     error_type = error.get("type")
     ctx = error.get("ctx") or {}
 

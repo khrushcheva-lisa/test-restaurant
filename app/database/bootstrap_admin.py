@@ -21,9 +21,11 @@ load_dotenv()
 
 
 def ensure_admin(session: Session):
-    """Проверяет и при необходимости создаёт начального администратора."""
+    """
+    Проверяет и при необходимости создаёт начального администратора.
+    :param session: SQLAlchemy сессия
+    """
 
-    # Получаем настройки из .env
     login = os.getenv("ADMIN_LOGIN")
     password = os.getenv("ADMIN_PASSWORD")
 
