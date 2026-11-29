@@ -32,3 +32,35 @@ class ClientController:
     @staticmethod
     async def delete_client(client_id, session):
         return await delete_one(session, Client, client_id, "удаление клиента", "Клиент")
+    @staticmethod
+    async def get_by_phone(session, phone: str):
+        try:
+            result = await session.exec(
+                select(Client).where(Client.phone == phone)
+            )
+            client = result.first()
+
+            if not client:
+                raise NotFoundError("Клиент с таким номером телефона не найден")
+
+            return client
+        except NotFoundError:
+            raise
+        except Exception as exc:
+            await rollback_and_raise(session, exc, "получение клиента по номеру телефона")
+    @staticmethod
+    async def get_by_email(session, email: str):
+        try:
+            result = await session.exec(
+                select(Client).where(Client.email == email)
+            )
+            client = result.first()
+
+            if not client:
+                raise NotFoundError("Клиент с такой электронной почтой не найден")
+
+            return client
+        except NotFoundError:
+            raise
+        except Exception as exc:
+            await rollback_and_raise(session, exc, "получение клиента по электронной почте")

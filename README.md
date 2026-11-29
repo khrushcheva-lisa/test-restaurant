@@ -7,7 +7,7 @@ cd backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+python -m uvicorn app.main:main_app --reload
 ```
 
 Перед запуском настрой `backend/.env` по образцу `.env.example` и укажи свой `DATABASE_URL` и `SECRET_KEY`.
