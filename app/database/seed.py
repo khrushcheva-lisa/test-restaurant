@@ -116,7 +116,7 @@ def seed_database(session: Session):
             dishes=session.exec(select(Dish)).all()
             for i in range(20):
                 dish=random.choice(dishes); quantity=random.randint(1,3)
-                order=Order(client_id=random.choice(clients).client_id,waiter_id=random.choice(waiters).employee_id,total_amount=dish.price*quantity,status_id=status.status_id,table_id=random.choice(session.exec(select(RestaurantTable)).all()).table_id,created_at=datetime.now()-timedelta(days=random.randint(0,30)))
+                order=Order(client_id=random.choice(clients).client_id,waiter_id=random.choice(waiters).employee_id,total_amount=dish.price*quantity,status_id=status.status_id,table_id=random.choice(session.exec(select(RestaurantTable)).all()).table_id,created_at=datetime.now(timezone.utc)-timedelta(days=random.randint(0,30)))
                 session.add(order); session.flush()
                 session.add(OrderItem(order_id=order.order_id,dish_id=dish.dish_id,quantity=quantity,price=dish.price))
         session.commit()

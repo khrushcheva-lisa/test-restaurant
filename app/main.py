@@ -31,8 +31,17 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def on_startup(app: FastAPI):
-    """Инициализация БД при запуске приложения."""
-    await asyncio.to_thread(initialize_database)
+    """Подготавливает пустую БД до начала обработки HTTP-запросов."""
+    logger.info("Запуск инициализации базы данных...")
+    try:
+        # Инициализация синхронная (create_all + seed), поэтому выносим её
+        # из event loop. Ошибка намеренно прерывает запуск приложения.
+        await asyncio.to_thread(initialize_database)
+    except Exception:
+        logger.exception("Не удалось инициализировать базу данных")
+        raise
+
+    logger.info("Инициализация базы данных успешно завершена")
     yield
 
 
@@ -100,15 +109,20 @@ def register_exception_handlers(application: FastAPI):
         )
 
 
-main_app = FastAPI(title="Restaurant API")
+# Lifespan должен принадлежать ГЛАВНОМУ приложению.
+# Lifespan дочерних приложений, подключённых через mount(), отдельно
+# автоматически не запускается.
+main_app = FastAPI(
+    title="Restaurant API",
+    lifespan=on_startup
+)
 
 app_v1 = FastAPI(
     title="Restaurant REST API v1",
     version="1.0.0",
     openapi_url="/openapi.json",
     docs_url="/docs",
-    redoc_url="/redoc",
-    lifespan=on_startup
+    redoc_url="/redoc"
 )
 
 register_exception_handlers(app_v1)
@@ -135,12 +149,10 @@ app_v2 = FastAPI(
     version="2.0.0",
     openapi_url="/openapi.json",
     docs_url="/docs",
-    redoc_url="/redoc",
-    lifespan=on_startup
+    redoc_url="/redoc"
 )
 
 register_exception_handlers(app_v2)
-
 
 main_app.mount("/api/v1", app_v1)
 main_app.mount("/api/v2", app_v2)

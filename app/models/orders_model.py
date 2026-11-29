@@ -1,5 +1,5 @@
 from sqlmodel import SQLModel, Field
-from datetime import datetime
+from datetime import datetime, timezone
 
 class Order(SQLModel, table=True):
     __tablename__ = "orders"
@@ -10,5 +10,5 @@ class Order(SQLModel, table=True):
     table_id: int | None = Field(default=None, foreign_key="restaurant_tables.table_id")
     total_amount: int
     status_id: int = Field(foreign_key="statuses_orders.status_id")
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     completed_at: datetime | None = None
