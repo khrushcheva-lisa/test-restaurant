@@ -1,31 +1,58 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status, Cookie, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlmodel.ext.asyncio.session import AsyncSession
 from app.database.database import get_db
 from app.models.users_model import User
 from app.controllers.auth_controller import AuthController
-from app.schemas.auth_schema import TokenResponse, RefreshRequest, UserCreate, UserRead
+from app.schemas.auth_schema import LoginResponse, TokenResponse, RefreshRequest, UserCreate, UserRead
 from app.api.v1.errors import controller_http_error
-from app.controllers.exceptions import ForbiddenError
+from app.controllers.exceptions import ForbiddenError, UnauthorizedError
+from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
 
 router=APIRouter(prefix="/auth",tags=["Authentication"])
-oauth2_scheme=OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme=OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
-@router.post("/login",response_model=TokenResponse,summary="Вход и получение пары JWT")
-async def login(form:OAuth2PasswordRequestForm=Depends(),session:AsyncSession=Depends(get_db)):
+@router.post("/login",response_model=LoginResponse,summary="Вход и получение пары JWT")
+async def login(response: Response, form:OAuth2PasswordRequestForm=Depends(), session:AsyncSession=Depends(get_db)):
     """
     Вход и получение пары JWT
     :param form: Данные формы с именем пользователя и паролем
     :param session: SQLAlchemy сессия
-    :return: Пара JWT (access_token и refresh_token)
+    :return: massage
     """
     try:
-        return await AuthController.login(form.username,form.password,session)
+        tokens = await AuthController.login(
+            form.username,
+            form.password,
+            session
+        )
+        response.set_cookie(
+            key="access_token",
+            value=tokens["access_token"],
+            httponly=True,
+            secure=False,
+            samesite="lax",
+            max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            path="/"
+        )
+        response.set_cookie(
+            key="refresh_token",
+            value=tokens["refresh_token"],
+            httponly=True,
+            secure=False,
+            samesite="lax",
+            max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+            path="/"
+        )
+        return {
+            **tokens,
+            "message": "Авторизация прошла успешно"
+            }
     except Exception as exc:
         raise controller_http_error(exc)
 
 @router.post("/refresh",response_model=TokenResponse,summary="Обновить пару токенов")
-async def refresh_tokens(data:RefreshRequest,session:AsyncSession=Depends(get_db)):
+async def refresh_tokens(response: Response, data:RefreshRequest | None = None, refresh_cookie: str | None = Cookie(default=None, alias="refresh_token"), session:AsyncSession=Depends(get_db)):
     """
     Обновить пару токенов
     :param data: Данные запроса с refresh_token
@@ -33,11 +60,36 @@ async def refresh_tokens(data:RefreshRequest,session:AsyncSession=Depends(get_db
     :return: Новая пара JWT (access_token и refresh_token)
     """
     try:
-        return await AuthController.refresh_tokens(data.refresh_token,session)
+        current_refresh = (data.refresh_token if data and data.refresh_token else refresh_cookie)
+        if not current_refresh:
+            raise UnauthorizedError("Refresh-токен отсутствует")
+        tokens = await AuthController.refresh_tokens(
+            current_refresh,
+            session
+        )
+        response.set_cookie(
+            key="access_token",
+            value=tokens.access_token,
+            httponly=True,
+            secure=False,
+            samesite="lax",
+            max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            path="/"
+        )
+        response.set_cookie(
+            key="refresh_token",
+            value=tokens.refresh_token,
+            httponly=True,
+            secure=False,
+            samesite="lax",
+            max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+            path="/"
+        )
+        return tokens
     except Exception as exc:
         raise controller_http_error(exc)
 
-async def get_current_user(token:str=Depends(oauth2_scheme),session:AsyncSession=Depends(get_db))->User:
+async def get_current_user(token:str=Depends(oauth2_scheme),access_token: str | None = Cookie(default=None),session:AsyncSession=Depends(get_db))->User:
     """
     Получить текущего пользователя из токена
     :param token: JWT access_token
@@ -45,7 +97,10 @@ async def get_current_user(token:str=Depends(oauth2_scheme),session:AsyncSession
     :return: Объект пользователя
     """
     try:
-        return await AuthController.get_current_user(token,session)
+        current_token = token or access_token
+        if not current_token:
+            raise UnauthorizedError("Токен не предоставлен")
+        return await AuthController.get_current_user(current_token,session)
     except Exception as exc:
         raise controller_http_error(exc)
 
@@ -115,11 +170,37 @@ async def register(data:UserCreate,session:AsyncSession=Depends(get_db),admin:Us
     except Exception as exc:
         raise controller_http_error(exc)
 
-@router.post("/logout",status_code=status.HTTP_204_NO_CONTENT,summary="Выход из системы")
-async def logout(user:User=Depends(get_current_user)):
+@router.post("/logout",summary="Выход из аккаунта")
+async def logout(response: Response, token: str | None = Depends(oauth2_scheme), access_token: str | None = Cookie(default=None),refresh_token: str | None = Cookie(default=None),session: AsyncSession = Depends(get_db)):
     """
-    Выход из системы
-    :param user: Объект пользователя
-    :return: None
+    Выход пользователя из аккаунта.
+    Отзывает текущую сессию и удаляет токены из cookie.
+    :param response: Объект ответа FastAPI
+    :param access_token: JWT access_token из cookie
+    :param refresh_token: JWT refresh_token из cookie
+    :param session: SQLAlchemy сессия
+    :return: Сообщение об успешном выходе
     """
-    return None
+    try:
+        await AuthController.logout(
+            access_token=token or access_token,
+            refresh_token=refresh_token,
+            session=session
+        )
+        response.delete_cookie(
+            key="access_token",
+            path="/",
+            httponly=True,
+            secure=False,
+            samesite="lax"
+        )
+        response.delete_cookie(
+            key="refresh_token",
+            path="/",
+            httponly=True,
+            secure=False,
+            samesite="lax"
+        )
+        return {"message": "Выход из аккаунта успешно выполнен"}
+    except Exception as exc:
+        raise controller_http_error(exc)

@@ -5,12 +5,11 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from jose import JWTError, jwt
 
-from app.core.config import (
-    SECRET_KEY,
-    ALGORITHM,
-    ACCESS_TOKEN_EXPIRE_MINUTES,
-    REFRESH_TOKEN_EXPIRE_DAYS,
-)
+import hashlib
+import secrets
+import hmac
+
+from app.core.config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
 
 _password_hasher = PasswordHasher()
 
@@ -88,4 +87,52 @@ def decode_token(token: str, expected_type: str = "access") -> dict[str, Any] | 
             return None
         return payload
     except (JWTError, ValueError):
+        return None
+
+def generate_token() -> str:
+    """
+    Создание криптографически случайного токена.
+    :return: Случайный токен
+    """
+    return secrets.token_urlsafe(64)
+
+
+def hash_token(token: str) -> str:
+    """
+    Получение SHA-256 хеша токена.
+    :param token: Токен
+    :return: Хеш токена
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def verify_token(token: str, token_hash: str) -> bool:
+    """
+    Сравнение токена с сохранённым хешем.
+    :param token: Токен
+    :param token_hash: Хеш токена
+    :return: True, если токены совпадают, иначе False
+    """
+    return hmac.compare_digest(
+        hash_token(token),
+        token_hash
+    )
+
+def debug_token(token: str):
+    try:
+        payload = jwt.decode(
+            token.strip(),
+            SECRET_KEY,
+            algorithms=[ALGORITHM],
+            options={"verify_exp": False}
+        )
+
+        print("Тип токена:", payload.get("type"))
+        print("Есть sub:", bool(payload.get("sub")))
+        print("Есть exp:", bool(payload.get("exp")))
+
+        return payload
+
+    except Exception as exc:
+        print("Ошибка декодирования JWT:", type(exc).__name__, str(exc))
         return None

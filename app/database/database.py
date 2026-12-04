@@ -23,10 +23,8 @@ def _normalize_async_url(url: str) -> str:
         return url.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
     return url
 
-# Синхронный engine используется только для создания таблиц и синхронного seed.
 sync_engine = create_engine(_normalize_sync_url(DATABASE_URL), echo=False, pool_pre_ping=True)
 
-# Все запросы API работают через асинхронный engine и AsyncSession.
 async_engine = create_async_engine(_normalize_async_url(DATABASE_URL), echo=False, pool_pre_ping=True)
 AsyncSessionLocal = async_sessionmaker(
     bind=async_engine,
